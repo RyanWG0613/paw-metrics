@@ -7,9 +7,11 @@
  * */
 
 import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
-import javax.swing.JFileChooser;
 
 public class PawMetricsFrame extends JFrame {
 
@@ -19,20 +21,24 @@ public class PawMetricsFrame extends JFrame {
     private CardLayout cardLayout;
     private JPanel cardPanel;
     private DeleteRecordPanel deleteRecordPanel;
+    private EditRecordPanel editRecordPanel;
     private JComboBox<String> dogSelector;
 
     private DashboardPanel dashboardPanel;
     private DogProfilePanel dogProfilePanel;
     private RecordEntryPanel recordEntryPanel;
     private HistoryPanel historyPanel;
+    private SettingsPanel settingsPanel;
 
     private JButton dashboardButton;
     private JButton profileButton;
     private JButton historyButton;
+    private JButton settingsButton;
     private JButton entryButton;
     private JButton addDogButton;
 
     private String returnView = "Dashboard";
+    private JPanel mainPanel;
 
     public PawMetricsFrame(ArrayList<Dog> dogs, Dog selectedDog)
     {
@@ -40,22 +46,27 @@ public class PawMetricsFrame extends JFrame {
         this.dog = selectedDog;
 
         setTitle("PawMetrics");
-        setSize(980, 860);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setLocationRelativeTo(null);
 
-        setLayout(new BorderLayout());
+        mainPanel = new JPanel(new BorderLayout());
+        mainPanel.setOpaque(true);
+        mainPanel.setBackground(Theme.SURFACE_BG);
 
         buildNavigation();
         buildCards();
 
+        setContentPane(mainPanel);
+        setSize(1200, 800);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
+        setLocationRelativeTo(null);
         setVisible(true);
+        requestFocusInWindow();
     }
 
     private void buildNavigation() {
 
         dogSelector = new JComboBox<>();
-        dogSelector.setFont(new Font("Segoe UI", Font.PLAIN, 16));
+        dogSelector.setFont(Theme.FONT_UI_16);
         dogSelector.setPreferredSize(new Dimension(160, 36));
 
         for (Dog d : dogs)
@@ -69,10 +80,10 @@ public class PawMetricsFrame extends JFrame {
         //JPanel navPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 10));
         JPanel navPanel = new JPanel(new BorderLayout());
         //navPanel.setOpaque(true);
-        navPanel.setBackground(Color.decode("#3FA7D6"));
+        navPanel.setBackground(Theme.NAV_BG);
         navPanel.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         buttonPanel.setOpaque(false);
 
         JPanel selectorPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
@@ -82,20 +93,25 @@ public class PawMetricsFrame extends JFrame {
         dashboardButton = new RoundedNavButton("Dashboard");
         profileButton = new RoundedNavButton("Dog Profile");
         historyButton = new RoundedNavButton("History");
-        JButton editDogButton = new RoundedNavButton("Edit Dog");
-        JButton addDogButton = new RoundedNavButton("+ Add Dog");
-        JButton deleteDogButton = new RoundedNavButton("Delete Dog");
-
-        editDogButton.setMargin(new Insets(0, 0, 0, 0));
-        addDogButton.setMargin(new Insets(0, 0, 0, 0));
-        deleteDogButton.setMargin(new Insets(0, 0, 0, 0));
+        settingsButton = new RoundedNavButton("Settings");
+        JButton quickLogButton = new RoundedNavButton("Quick Log");
+        addDogButton = new RoundedNavButton("+ Add Dog");
 
         styleNavButton(dashboardButton);
         styleNavButton(profileButton);
         styleNavButton(historyButton);
-        styleNavButton(editDogButton);
+        styleNavButton(settingsButton);
+        styleNavButton(quickLogButton);
         styleNavButton(addDogButton);
-        styleNavButton(deleteDogButton);
+
+        RoundedNavButton.applyUniformTabSizes(
+                (RoundedNavButton) dashboardButton,
+                (RoundedNavButton) profileButton,
+                (RoundedNavButton) historyButton,
+                (RoundedNavButton) settingsButton
+        );
+        ((RoundedNavButton) addDogButton).applyActionButtonSize();
+        ((RoundedNavButton) quickLogButton).applyActionButtonSize();
 
         dashboardButton.addActionListener(e -> {
             setSelectedNavButton(dashboardButton);
@@ -112,26 +128,34 @@ public class PawMetricsFrame extends JFrame {
             showHistory();
         });
 
-        editDogButton.addActionListener(e -> showEditDogDialog());
-        deleteDogButton.addActionListener(e -> deleteCurrentDog());
+        settingsButton.addActionListener(e -> {
+            setSelectedNavButton(settingsButton);
+            showSettings();
+        });
+
         dogSelector.addActionListener(e -> switchDog());
+        quickLogButton.addActionListener(e -> QuickLogDialog.show(this, dog, this));
         addDogButton.addActionListener(e -> showAddDogDialog());
 
         buttonPanel.add(dashboardButton);
         buttonPanel.add(profileButton);
         buttonPanel.add(historyButton);
+        buttonPanel.add(settingsButton);
 
-        selectorPanel.add(editDogButton);
-        selectorPanel.add(deleteDogButton);
+        selectorPanel.add(quickLogButton);
         selectorPanel.add(addDogButton);
         selectorPanel.add(dogSelector);
 
         setSelectedNavButton(dashboardButton);
 
-        navPanel.add(buttonPanel, BorderLayout.CENTER);
-        navPanel.add(selectorPanel, BorderLayout.EAST);
+        JPanel navContent = new JPanel(new BorderLayout(16, 0));
+        navContent.setOpaque(false);
+        navContent.add(buttonPanel, BorderLayout.WEST);
+        navContent.add(selectorPanel, BorderLayout.EAST);
 
-        add(navPanel, BorderLayout.NORTH);
+        navPanel.add(navContent, BorderLayout.CENTER);
+
+        mainPanel.add(navPanel, BorderLayout.NORTH);
     }
 
     private void styleNavButton(JButton button) {
@@ -147,19 +171,23 @@ public class PawMetricsFrame extends JFrame {
         cardPanel = new JPanel(cardLayout);
         cardPanel.setBackground(new Color(245, 245, 245));
 
-        dashboardPanel = new DashboardPanel(dog);
+        dashboardPanel = new DashboardPanel(dog, this);
         dogProfilePanel = new DogProfilePanel(dog, this);
         recordEntryPanel = new RecordEntryPanel(dog, this);
         historyPanel = new HistoryPanel(dog, this);
+        settingsPanel = new SettingsPanel(dog, this);
         deleteRecordPanel = new DeleteRecordPanel(dog, this);
+        editRecordPanel = new EditRecordPanel(dog, this);
 
         cardPanel.add(dashboardPanel, "Dashboard");
         cardPanel.add(dogProfilePanel, "Profile");
         cardPanel.add(recordEntryPanel, "Entry");
         cardPanel.add(historyPanel, "History");
+        cardPanel.add(settingsPanel, "Settings");
         cardPanel.add(deleteRecordPanel, "Delete");
+        cardPanel.add(editRecordPanel, "Edit");
 
-        add(cardPanel, BorderLayout.CENTER);
+        mainPanel.add(cardPanel, BorderLayout.CENTER);
 
         cardLayout.show(cardPanel, "Dashboard");
     }
@@ -182,8 +210,20 @@ public class PawMetricsFrame extends JFrame {
         cardLayout.show(cardPanel, "History");
     }
 
+    public void showSettings() {
+        setSelectedNavButton(settingsButton);
+        settingsPanel.refreshPanel();
+        cardLayout.show(cardPanel, "Settings");
+    }
+
     public void showRecordEntry(String returnView) {
         this.returnView = returnView;
+        recordEntryPanel.prepareAddMode();
+        cardLayout.show(cardPanel, "Entry");
+    }
+
+    public void showRecordEdit(PerformanceRecord record) {
+        recordEntryPanel.prepareEditMode(record);
         cardLayout.show(cardPanel, "Entry");
     }
 
@@ -195,11 +235,21 @@ public class PawMetricsFrame extends JFrame {
         repaint();
     }
 
+    public void showEditRecordPanel() {
+        editRecordPanel.refreshPanel();
+        cardLayout.show(cardPanel, "Edit");
+        revalidate();
+        repaint();
+    }
+
     public void returnToPreviousView() {
         dashboardPanel.refreshPanel();
         dogProfilePanel.refreshPanel();
         historyPanel.refreshPanel();
+        settingsPanel.refreshPanel();
         deleteRecordPanel.refreshPanel();
+        editRecordPanel.refreshPanel();
+        recordEntryPanel.prepareAddMode();
 
         if (returnView.equals("Profile")) {
             setSelectedNavButton(profileButton);
@@ -207,6 +257,9 @@ public class PawMetricsFrame extends JFrame {
         } else if (returnView.equals("History")) {
             setSelectedNavButton(historyButton);
             cardLayout.show(cardPanel, "History");
+        } else if (returnView.equals("Settings")) {
+            setSelectedNavButton(settingsButton);
+            cardLayout.show(cardPanel, "Settings");
         } else {
             setSelectedNavButton(dashboardButton);
             cardLayout.show(cardPanel, "Dashboard");
@@ -217,11 +270,10 @@ public class PawMetricsFrame extends JFrame {
     }
 
     private void setSelectedNavButton(JButton selectedButton) {
-        JButton[] buttons = {dashboardButton, profileButton, historyButton};
-
         ((RoundedNavButton) dashboardButton).setSelectedTab(false);
         ((RoundedNavButton) profileButton).setSelectedTab(false);
         ((RoundedNavButton) historyButton).setSelectedTab(false);
+        ((RoundedNavButton) settingsButton).setSelectedTab(false);
 
         ((RoundedNavButton) selectedButton).setSelectedTab(true);
     }
@@ -248,11 +300,13 @@ public class PawMetricsFrame extends JFrame {
 
     private void refreshAllPanels()
     {
-        dashboardPanel = new DashboardPanel(dog);
+        dashboardPanel = new DashboardPanel(dog, this);
         dogProfilePanel = new DogProfilePanel(dog, this);
         recordEntryPanel = new RecordEntryPanel(dog, this);
         historyPanel = new HistoryPanel(dog, this);
+        settingsPanel = new SettingsPanel(dog, this);
         deleteRecordPanel = new DeleteRecordPanel(dog, this);
+        editRecordPanel = new EditRecordPanel(dog, this);
 
         cardPanel.removeAll();
 
@@ -260,7 +314,9 @@ public class PawMetricsFrame extends JFrame {
         cardPanel.add(dogProfilePanel, "Profile");
         cardPanel.add(recordEntryPanel, "Entry");
         cardPanel.add(historyPanel, "History");
+        cardPanel.add(settingsPanel, "Settings");
         cardPanel.add(deleteRecordPanel, "Delete");
+        cardPanel.add(editRecordPanel, "Edit");
 
         // cardLayout.show(cardPanel, "Dashboard");
 
@@ -268,7 +324,7 @@ public class PawMetricsFrame extends JFrame {
         repaint();
     }
 
-    private void deleteCurrentDog() {
+    public void deleteCurrentDog() {
         if (dog == null) {
             return;
         }
@@ -312,25 +368,14 @@ public class PawMetricsFrame extends JFrame {
             JTextField nameField = new JTextField();
             JTextField breedField = new JTextField();
             JTextField ageField = new JTextField();
-            // JTextField photoPathField = new JTextField();
-            JTextField photoPathField = new JTextField();
-            photoPathField.setEditable(false);
-
-            JButton choosePhotoButton = new JButton("Choose Photo");
-            choosePhotoButton.addActionListener(e -> {
-                JFileChooser fileChooser = new JFileChooser();
-                fileChooser.setDialogTitle("Select Dog Photo");
-
-                int choice = fileChooser.showOpenDialog(this);
-                if (choice == JFileChooser.APPROVE_OPTION) {
-                    java.io.File selectedFile = fileChooser.getSelectedFile();
-                    photoPathField.setText(selectedFile.getAbsolutePath());
-                }
-            });
+            String[] photoPathHolder = {""};
+            JPanel photoUploadPanel = createPhotoUploadPanel("", photoPathHolder, nameField.getText().trim());
 
             JTextField sexField = new JTextField();
             JTextField birthdayField = new JTextField();
             JTextField heightField = new JTextField();
+            JTextField registeredNameField = new JTextField();
+            JTextField teamNameField = new JTextField();
             JTextArea aboutArea = new JTextArea(4, 20);
             aboutArea.setLineWrap(true);
             aboutArea.setWrapStyleWord(true);
@@ -351,21 +396,14 @@ public class PawMetricsFrame extends JFrame {
             requiredGrid.add(breedField);
             requiredGrid.add(new JLabel("Age:"));
             requiredGrid.add(ageField);
-            // requiredGrid.add(new JLabel("Photo File Name:"));
-            // requiredGrid.add(photoPathField);
             requiredGrid.add(new JLabel("Photo:"));
-
-            JPanel photoChooserPanel = new JPanel(new BorderLayout(8, 0));
-            photoChooserPanel.add(photoPathField, BorderLayout.CENTER);
-            photoChooserPanel.add(choosePhotoButton, BorderLayout.EAST);
-
-            requiredGrid.add(photoChooserPanel);
+            requiredGrid.add(photoUploadPanel);
 
             JLabel optionalLabel = new JLabel("Optional:");
             optionalLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
             optionalLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            JPanel optionalGrid = new JPanel(new GridLayout(3, 2, 10, 10));
+            JPanel optionalGrid = new JPanel(new GridLayout(5, 2, 10, 10));
             optionalGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             optionalGrid.add(new JLabel("Sex:"));
@@ -374,6 +412,10 @@ public class PawMetricsFrame extends JFrame {
             optionalGrid.add(birthdayField);
             optionalGrid.add(new JLabel("Height:"));
             optionalGrid.add(heightField);
+            optionalGrid.add(new JLabel("Registered Name:"));
+            optionalGrid.add(registeredNameField);
+            optionalGrid.add(new JLabel("Team Name:"));
+            optionalGrid.add(teamNameField);
 
             JLabel aboutLabel = new JLabel("About:");
             aboutLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -409,11 +451,13 @@ public class PawMetricsFrame extends JFrame {
             String name = nameField.getText().trim();
             String breed = breedField.getText().trim();
             String ageText = ageField.getText().trim();
-            String photoPath = photoPathField.getText().trim();
+            String photoPath = photoPathHolder[0].trim();
 
             String sex = sexField.getText().trim();
             String birthday = birthdayField.getText().trim();
             String height = heightField.getText().trim();
+            String registeredName = registeredNameField.getText().trim();
+            String teamName = teamNameField.getText().trim();
             String about = aboutArea.getText().trim();
 
             if (name.isEmpty())
@@ -454,6 +498,8 @@ public class PawMetricsFrame extends JFrame {
                         height,
                         about
                 );
+                newDog.setRegisteredName(registeredName);
+                newDog.setTeamName(teamName);
 
                 dogs.add(newDog);
 
@@ -474,32 +520,26 @@ public class PawMetricsFrame extends JFrame {
         }
     }
 
-    private void showEditDogDialog()
+    public void showEditDogDialog()
     {
+        if (dog == null) {
+            JOptionPane.showMessageDialog(this, "No dog selected.");
+            return;
+        }
+
         while (true)
         {
             JTextField nameField = new JTextField(dog.getDogName());
             JTextField breedField = new JTextField(dog.getBreed());
             JTextField ageField = new JTextField(String.valueOf(dog.getAge()));
-            // JTextField photoPathField = new JTextField(dog.getPhotoPath());
-            JTextField photoPathField = new JTextField(dog.getPhotoPath());
-            photoPathField.setEditable(false);
-
-            JButton choosePhotoButton = new JButton("Choose Photo");
-            choosePhotoButton.addActionListener(e -> {
-                JFileChooser fileChooser = new JFileChooser();
-                fileChooser.setDialogTitle("Select Dog Photo");
-
-                int choice = fileChooser.showOpenDialog(this);
-                if (choice == JFileChooser.APPROVE_OPTION) {
-                    java.io.File selectedFile = fileChooser.getSelectedFile();
-                    photoPathField.setText(selectedFile.getAbsolutePath());
-                }
-            });
+            String[] photoPathHolder = {dog.getPhotoPath() != null ? dog.getPhotoPath() : ""};
+            JPanel photoUploadPanel = createPhotoUploadPanel(photoPathHolder[0], photoPathHolder, dog.getDogName());
 
             JTextField sexField = new JTextField(dog.getSex());
             JTextField birthdayField = new JTextField(dog.getBirthday());
             JTextField heightField = new JTextField(dog.getHeight());
+            JTextField registeredNameField = new JTextField(dog.getRegisteredName() != null ? dog.getRegisteredName() : "");
+            JTextField teamNameField = new JTextField(dog.getTeamName() != null ? dog.getTeamName() : "");
 
             JTextArea aboutArea = new JTextArea(dog.getAbout(), 4, 20);
             aboutArea.setLineWrap(true);
@@ -517,15 +557,8 @@ public class PawMetricsFrame extends JFrame {
             panel.add(new JLabel("Age:"));
             panel.add(ageField);
 
-            // panel.add(new JLabel("Photo File Name:"));
-            // panel.add(photoPathField);
             panel.add(new JLabel("Photo:"));
-
-            JPanel photoChooserPanel = new JPanel(new BorderLayout(8, 0));
-            photoChooserPanel.add(photoPathField, BorderLayout.CENTER);
-            photoChooserPanel.add(choosePhotoButton, BorderLayout.EAST);
-
-            panel.add(photoChooserPanel);
+            panel.add(photoUploadPanel);
 
             panel.add(new JLabel("Sex:"));
             panel.add(sexField);
@@ -536,8 +569,24 @@ public class PawMetricsFrame extends JFrame {
             panel.add(new JLabel("Height:"));
             panel.add(heightField);
 
+            panel.add(new JLabel("Registered Name:"));
+            panel.add(registeredNameField);
+
+            panel.add(new JLabel("Team Name:"));
+            panel.add(teamNameField);
+
             panel.add(new JLabel("About:"));
             panel.add(new JScrollPane(aboutArea));
+
+            panel.add(new JLabel("Current NADD Division:"));
+            JComboBox<DockDivision> divisionBox = new JComboBox<>(DockDivision.selectableValues());
+            DockFormDefaults.selectDivision(divisionBox, dog.getCurrentNaddDivision());
+            panel.add(divisionBox);
+
+            panel.add(new JLabel("Status:"));
+            JComboBox<DogStatus> statusBox = new JComboBox<>(DogStatus.values());
+            statusBox.setSelectedItem(dog.getStatus());
+            panel.add(statusBox);
 
             int result = JOptionPane.showConfirmDialog(
                     this,
@@ -575,18 +624,23 @@ public class PawMetricsFrame extends JFrame {
                 dog.setDogName(name);
                 dog.setBreed(breed);
                 dog.setAge(age);
-                dog.setPhotoPath(photoPathField.getText().trim());
+                dog.setPhotoPath(photoPathHolder[0].trim());
 
                 dog.setSex(sexField.getText().trim());
                 dog.setBirthday(birthdayField.getText().trim());
                 dog.setHeight(heightField.getText().trim());
+                dog.setRegisteredName(registeredNameField.getText().trim());
+                dog.setTeamName(teamNameField.getText().trim());
                 dog.setAbout(aboutArea.getText().trim());
+                dog.setCurrentNaddDivision((DockDivision) divisionBox.getSelectedItem());
+                dog.setStatus((DogStatus) statusBox.getSelectedItem());
 
                 DataManager dataManager = new DataManager();
                 dataManager.saveDogs(dogs);
 
                 refreshAllPanels();
                 showProfile();
+                return;
             }
             catch (NumberFormatException ex)
             {
@@ -597,5 +651,84 @@ public class PawMetricsFrame extends JFrame {
 
     public ArrayList<Dog> getDogs() {
         return dogs;
+    }
+
+    public void applyImportedDogs(ArrayList<Dog> importedDogs) {
+        this.dogs = importedDogs;
+
+        dogSelector.removeAllItems();
+        for (Dog importedDog : dogs) {
+            dogSelector.addItem(importedDog.getDogName());
+        }
+
+        if (dogs.isEmpty()) {
+            dog = null;
+            return;
+        }
+
+        dog = dogs.get(0);
+        dogSelector.setSelectedItem(dog.getDogName());
+        refreshAllPanels();
+        showDashboard();
+        setSelectedNavButton(dashboardButton);
+    }
+
+    public void refreshDashboardPanel() {
+        dashboardPanel.refreshPanel();
+    }
+
+    public void refreshAfterRecordSaved() {
+        refreshDashboardPanel();
+        historyPanel.refreshPanel();
+        dogProfilePanel.refreshPanel();
+    }
+
+    public void refreshAfterDogUpdated() {
+        dashboardPanel.refreshPanel();
+        dogProfilePanel.refreshPanel();
+    }
+
+    private JPanel createPhotoUploadPanel(String initialPath, String[] photoPathHolder, String dogNameForPhoto) {
+        photoPathHolder[0] = initialPath != null ? initialPath : "";
+
+        JLabel statusLabel = new JLabel(photoDisplayName(photoPathHolder[0]));
+        statusLabel.setForeground(photoPathHolder[0].isEmpty()
+                ? new Color(120, 120, 120)
+                : Color.BLACK);
+
+        JButton uploadPhotoButton = new JButton("Upload Photo");
+        uploadPhotoButton.addActionListener(e -> {
+            JFileChooser fileChooser = new JFileChooser();
+            fileChooser.setDialogTitle("Select Dog Photo");
+            fileChooser.setFileFilter(new FileNameExtensionFilter(
+                    "Image files", "jpg", "jpeg", "png", "gif"
+            ));
+
+            if (fileChooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+                File selectedFile = fileChooser.getSelectedFile();
+                try {
+                    String dogName = dogNameForPhoto == null || dogNameForPhoto.isBlank()
+                            ? "dog"
+                            : dogNameForPhoto.trim();
+                    photoPathHolder[0] = new PhotoStorageService().importPhoto(selectedFile, dogName);
+                    statusLabel.setText(selectedFile.getName());
+                    statusLabel.setForeground(Color.BLACK);
+                } catch (IOException ex) {
+                    JOptionPane.showMessageDialog(this, "Could not save photo: " + ex.getMessage());
+                }
+            }
+        });
+
+        JPanel panel = new JPanel(new BorderLayout(8, 0));
+        panel.add(statusLabel, BorderLayout.CENTER);
+        panel.add(uploadPhotoButton, BorderLayout.EAST);
+        return panel;
+    }
+
+    private static String photoDisplayName(String path) {
+        if (path == null || path.trim().isEmpty()) {
+            return "No photo selected";
+        }
+        return new File(path).getName();
     }
 }

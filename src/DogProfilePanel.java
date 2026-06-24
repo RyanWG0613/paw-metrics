@@ -7,14 +7,9 @@
 
 import javax.swing.*;
 import java.awt.*;
-
-import javax.swing.*;
-import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.net.URL;
 import java.io.File;
-import javax.swing.JFileChooser;
-import javax.swing.JScrollPane;
+import java.io.IOException;
 
 public class DogProfilePanel extends JPanel {
     private Dog dog;
@@ -37,52 +32,30 @@ public class DogProfilePanel extends JPanel {
         JPanel contentPanel = new JPanel();
         contentPanel.setOpaque(false);
         contentPanel.setLayout(new BorderLayout(0, 14));
-        contentPanel.setBorder(BorderFactory.createEmptyBorder(12, 20, 20, 20));
+        contentPanel.setBorder(BorderFactory.createEmptyBorder(
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.top,
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.left,
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.bottom,
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.right
+        ));
 
         buildHeaderPanel();
         contentPanel.add(headerPanel, BorderLayout.NORTH);
 
-        JPanel lowerPanel = new JPanel(new GridLayout(1, 2, 14, 0));
-        lowerPanel.setOpaque(false);
-
-        JPanel leftColumn = new JPanel();
-        leftColumn.setOpaque(false);
-        leftColumn.setLayout(new BoxLayout(leftColumn, BoxLayout.Y_AXIS));
-
-        JPanel rightColumn = new JPanel();
-        rightColumn.setOpaque(false);
-        rightColumn.setLayout(new BoxLayout(rightColumn, BoxLayout.Y_AXIS));
-
-        JPanel aboutContent = new JPanel();
-        aboutContent.setLayout(new BorderLayout());
-        aboutContent.setOpaque(false);
-
-        JPanel aboutPanel = createSectionPanel("About " + dog.getDogName(), aboutContent);
-
-        JTextArea aboutText = new JTextArea(formatValue(dog.getAbout()));
-        aboutText.setLineWrap(true);
-        aboutText.setWrapStyleWord(true);
-        aboutText.setEditable(false);
-        aboutText.setOpaque(false);
-
-        aboutContent.add(aboutText, BorderLayout.CENTER);
-        aboutPanel.setPreferredSize(new Dimension(0, 235));
+        JPanel bodyPanel = new JPanel(new BorderLayout(0, 14));
+        bodyPanel.setOpaque(false);
 
         JPanel dogInfoContent = new JPanel();
         dogInfoContent.setLayout(new BoxLayout(dogInfoContent, BoxLayout.Y_AXIS));
         dogInfoContent.setOpaque(false);
 
-        dogInfoContent.add(new JLabel("Sex: " + formatValue(dog.getSex())));
-        dogInfoContent.add(new JLabel("Birthday: " + formatValue(dog.getBirthday())));
-        dogInfoContent.add(new JLabel("Height: " + formatValue(dog.getHeight())));
+        addInfoFieldIfPresent(dogInfoContent, "Registered Name", dog.getRegisteredNameDisplay());
+        addInfoFieldIfPresent(dogInfoContent, "Team Name", dog.getTeamName());
+        addInfoFieldIfPresent(dogInfoContent, "Sex", dog.getSex());
+        addInfoFieldIfPresent(dogInfoContent, "Birthday", dog.getBirthday());
+        addInfoFieldIfPresent(dogInfoContent, "Height", dog.getHeight());
 
-        JPanel dogInfoPanel = createSectionPanel("Dog Info", dogInfoContent);
-        dogInfoPanel.setPreferredSize(new Dimension(0, 235));
-
-        /* JPanel photosContent = new JPanel(new BorderLayout());
-        photosContent.setOpaque(false);
-        JPanel photosPanel = createSectionPanel("Photos", photosContent);
-        photosPanel.setPreferredSize(new Dimension(0, 315)); */
+        JPanel dogInfoPanel = createCompactSectionPanel("Dog Info", dogInfoContent, 140);
 
         JPanel photosContent = new JPanel(new BorderLayout(0, 10));
         photosContent.setOpaque(false);
@@ -112,13 +85,13 @@ public class DogProfilePanel extends JPanel {
 
             if (imageIcon != null && imageIcon.getIconWidth() > 0) {
                 Image originalImage = imageIcon.getImage();
-                Image scaledImage = originalImage.getScaledInstance(90, 90, Image.SCALE_SMOOTH);
+                Image scaledImage = originalImage.getScaledInstance(70, 70, Image.SCALE_SMOOTH);
                 photoThumb = new JLabel(new ImageIcon(scaledImage));
             } else {
                 photoThumb = new JLabel("No Image", SwingConstants.CENTER);
             }
 
-            photoThumb.setPreferredSize(new Dimension(90, 90));
+            photoThumb.setPreferredSize(new Dimension(70, 70));
             photoThumb.setBorder(BorderFactory.createLineBorder(new Color(210, 210, 210), 2));
             photoThumb.setOpaque(true);
             photoThumb.setBackground(Color.WHITE);
@@ -147,6 +120,8 @@ public class DogProfilePanel extends JPanel {
         photosScrollPane.getViewport().setOpaque(false);
         photosScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         photosScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        photosScrollPane.setPreferredSize(new Dimension(0, 76));
+        photosScrollPane.setMaximumSize(new Dimension(Integer.MAX_VALUE, 76));
 
         JButton addPhotoButton = new JButton("Add Photo");
         JButton deletePhotoButton = new JButton("Delete Selected");
@@ -161,7 +136,13 @@ public class DogProfilePanel extends JPanel {
             int choice = fileChooser.showOpenDialog(this);
             if (choice == JFileChooser.APPROVE_OPTION) {
                 java.io.File selectedFile = fileChooser.getSelectedFile();
-                dog.addExtraPhotoPath(selectedFile.getAbsolutePath());
+                try {
+                    String storedPath = new PhotoStorageService().importPhoto(selectedFile, dog.getDogName());
+                    dog.addExtraPhotoPath(storedPath);
+                } catch (IOException ex) {
+                    JOptionPane.showMessageDialog(this, "Could not save photo: " + ex.getMessage());
+                    return;
+                }
 
                 DataManager dataManager = new DataManager();
                 dataManager.saveDogs(parentFrame.getDogs());
@@ -192,37 +173,60 @@ public class DogProfilePanel extends JPanel {
         photosContent.add(photosScrollPane, BorderLayout.CENTER);
         photosContent.add(photoButtonPanel, BorderLayout.SOUTH);
 
-        JPanel photosPanel = createSectionPanel("Photos", photosContent);
-        photosPanel.setPreferredSize(new Dimension(0, 315));
+        JPanel photosPanel = createCompactSectionPanel("Photos", photosContent, 175);
+
+        JPanel titleProgressContent = new JPanel(new BorderLayout());
+        titleProgressContent.setOpaque(false);
+        NaddTitleProgressPanel titleProgressPanel = new NaddTitleProgressPanel(dog, parentFrame);
+        titleProgressContent.add(titleProgressPanel, BorderLayout.CENTER);
+        JPanel titleProgressPanelWrapper = createCompactSectionPanel("Title Progress", titleProgressContent, 140);
+
+        JPanel lifetimeStatsContent = new JPanel();
+        lifetimeStatsContent.setLayout(new BoxLayout(lifetimeStatsContent, BoxLayout.Y_AXIS));
+        lifetimeStatsContent.setOpaque(false);
+        lifetimeStatsContent.add(buildDockDisciplineStatsPanel());
+
+        JPanel lifetimeStatsScrollHost = new JPanel(new BorderLayout());
+        lifetimeStatsScrollHost.setOpaque(false);
+        JScrollPane lifetimeStatsScroll = new JScrollPane(lifetimeStatsContent);
+        lifetimeStatsScroll.setBorder(null);
+        lifetimeStatsScroll.setOpaque(false);
+        lifetimeStatsScroll.getViewport().setOpaque(false);
+        lifetimeStatsScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        lifetimeStatsScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        lifetimeStatsScroll.setPreferredSize(new Dimension(0, 132));
+        lifetimeStatsScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 132));
+        lifetimeStatsScrollHost.add(lifetimeStatsScroll, BorderLayout.CENTER);
+
+        JPanel lifetimeStatsPanel = createCompactSectionPanel("Lifetime Stats", lifetimeStatsScrollHost, 205);
+
+        JPanel topRow = new JPanel(new GridLayout(1, 2, 14, 0));
+        topRow.setOpaque(false);
+        topRow.add(dogInfoPanel);
+        topRow.add(titleProgressPanelWrapper);
+
+        JPanel bottomRow = new JPanel(new GridLayout(1, 2, 14, 0));
+        bottomRow.setOpaque(false);
+        bottomRow.add(photosPanel);
+        bottomRow.add(lifetimeStatsPanel);
+
+        JPanel topColumns = new JPanel();
+        topColumns.setOpaque(false);
+        topColumns.setLayout(new BoxLayout(topColumns, BoxLayout.Y_AXIS));
+        topColumns.add(topRow);
+        topColumns.add(Box.createVerticalStrut(14));
+        topColumns.add(bottomRow);
 
         JPanel achievementsContent = new JPanel(new BorderLayout());
         achievementsContent.setOpaque(false);
-        JPanel achievementsPanel = createSectionPanel("Achievements", achievementsContent);
-        achievementsPanel.setPreferredSize(new Dimension(0, 235));
+        AchievementListPanel achievementListPanel = new AchievementListPanel(dog);
+        achievementsContent.add(achievementListPanel, BorderLayout.CENTER);
+        JPanel achievementsPanel = createAchievementsSectionPanel(achievementListPanel);
 
-        JPanel lifetimeStatsContent = new JPanel(new BorderLayout());
-        lifetimeStatsContent.setOpaque(false);
-        JPanel lifetimeStatsPanel = createSectionPanel("Lifetime Stats", lifetimeStatsContent);
-        lifetimeStatsPanel.setPreferredSize(new Dimension(0, 414));
+        bodyPanel.add(topColumns, BorderLayout.NORTH);
+        bodyPanel.add(achievementsPanel, BorderLayout.CENTER);
 
-        lifetimeStatsPanel.setPreferredSize(new Dimension(0, 414));
-
-        leftColumn.add(aboutPanel);
-        leftColumn.add(Box.createVerticalStrut(14));
-        leftColumn.add(dogInfoPanel);
-        leftColumn.add(Box.createVerticalStrut(14));
-        leftColumn.add(photosPanel);
-
-        rightColumn.add(achievementsPanel);
-        rightColumn.add(Box.createVerticalStrut(14));
-        rightColumn.add(lifetimeStatsPanel);
-        //rightColumn.add(Box.createVerticalStrut(14));
-        //rightColumn.add(goalsPanel);
-
-        lowerPanel.add(leftColumn);
-        lowerPanel.add(rightColumn);
-
-        contentPanel.add(lowerPanel, BorderLayout.CENTER);
+        contentPanel.add(bodyPanel, BorderLayout.CENTER);
 
         add(contentPanel, BorderLayout.CENTER);
 
@@ -250,6 +254,40 @@ public class DogProfilePanel extends JPanel {
         return panel;
     }
 
+    private JPanel createCompactSectionPanel(String title, JPanel contentWrapper, int maxHeight) {
+        JPanel panel = createSectionPanel(title, contentWrapper);
+        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, maxHeight));
+        return panel;
+    }
+
+    private JPanel createAchievementsSectionPanel(AchievementListPanel achievementListPanel) {
+        JPanel panel = new RoundedPanel(26, Color.WHITE);
+        panel.setLayout(new BorderLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
+        panel.setMinimumSize(new Dimension(0, 420));
+        panel.setPreferredSize(new Dimension(0, 420));
+        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+
+        JLabel titleLabel = new JLabel("Achievements");
+        titleLabel.setFont(new Font("Segoe UI", Font.PLAIN, 18));
+        titleLabel.setForeground(new Color(40, 40, 40));
+
+        JPanel headerRow = new JPanel(new BorderLayout(12, 0));
+        headerRow.setOpaque(false);
+        headerRow.add(titleLabel, BorderLayout.WEST);
+        headerRow.add(achievementListPanel.getFilterBarPanel(), BorderLayout.EAST);
+
+        panel.add(headerRow, BorderLayout.NORTH);
+
+        JPanel contentWrapper = new JPanel(new BorderLayout());
+        contentWrapper.setOpaque(false);
+        contentWrapper.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+        contentWrapper.add(achievementListPanel, BorderLayout.CENTER);
+        panel.add(contentWrapper, BorderLayout.CENTER);
+
+        return panel;
+    }
+
     public void refreshPanel() {
         removeAll();
         setLayout(new BorderLayout());
@@ -259,179 +297,99 @@ public class DogProfilePanel extends JPanel {
     }
 
     private void buildHeaderPanel() {
-
-        headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setOpaque(false);
-        headerPanel.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
-
-        // java.net.URL imageURL = getClass().getResource("/images/" + dog.getPhotoPath());
-
-        /* JLabel photoLabel;
-        if (imageURL != null) {
-            ImageIcon imageIcon = new ImageIcon(imageURL);
-            Image originalImage = imageIcon.getImage();
-
-            BufferedImage buffered = new BufferedImage(
-                    originalImage.getWidth(null),
-                    originalImage.getHeight(null),
-                    BufferedImage.TYPE_INT_ARGB
-            );
-
-            Graphics2D g2 = buffered.createGraphics();
-            g2.drawImage(originalImage, 0, 0, null);
-            g2.dispose();
-
-            int size = Math.min(buffered.getWidth(), buffered.getHeight());
-            int x = (buffered.getWidth() - size) / 2;
-            int y = (buffered.getHeight() - size) / 2;
-
-            BufferedImage squareCrop = buffered.getSubimage(x, y, size, size);
-            Image scaledImage = squareCrop.getScaledInstance(140, 140, Image.SCALE_SMOOTH);
-            ImageIcon scaledIcon = new ImageIcon(scaledImage);
-
-            photoLabel = new RoundedImageLabel(scaledIcon, 30);
-            photoLabel.setPreferredSize(new Dimension(140, 140));
-        } else {
-            photoLabel = new JLabel("No Image", SwingConstants.CENTER);
-            photoLabel.setPreferredSize(new Dimension(140, 140));
-        } */
-
-        JLabel photoLabel;
-
-        String photoPath = dog.getPhotoPath();
-        ImageIcon imageIcon = null;
-
-        if (photoPath != null && !photoPath.trim().isEmpty()) {
-            java.io.File photoFile = new java.io.File(photoPath);
-
-            if (photoFile.exists()) {
-                imageIcon = new ImageIcon(photoPath);
-            } else {
-                java.net.URL imageURL = getClass().getResource("/images/" + photoPath);
-                if (imageURL != null) {
-                    imageIcon = new ImageIcon(imageURL);
+        JPanel identityPanel = PremiumDogHeaderPanel.buildWithPhotoPicker(
+                dog,
+                this,
+                () -> {
+                    new DataManager().saveDogs(parentFrame.getDogs());
+                    parentFrame.refreshAfterDogUpdated();
+                },
+                () -> {
+                    new DataManager().saveDogs(parentFrame.getDogs());
+                    parentFrame.refreshAfterDogUpdated();
                 }
-            }
-        }
+        );
 
-        if (imageIcon != null) {
-            Image originalImage = imageIcon.getImage();
+        JButton exportReportButton = new JButton("Export Report");
+        exportReportButton.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        exportReportButton.addActionListener(e -> ReportExportDialog.show(this, dog));
 
-            BufferedImage buffered = new BufferedImage(
-                    originalImage.getWidth(null),
-                    originalImage.getHeight(null),
-                    BufferedImage.TYPE_INT_ARGB
-            );
+        JButton shareCardButton = new JButton("Share Card");
+        shareCardButton.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        shareCardButton.addActionListener(e -> ShareCardExportDialog.show(this, dog));
 
-            Graphics2D g2 = buffered.createGraphics();
-            g2.drawImage(originalImage, 0, 0, null);
-            g2.dispose();
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actionPanel.setOpaque(false);
+        actionPanel.add(shareCardButton);
+        actionPanel.add(exportReportButton);
 
-            int size = Math.min(buffered.getWidth(), buffered.getHeight());
-            int x = (buffered.getWidth() - size) / 2;
-            int y = (buffered.getHeight() - size) / 2;
-
-            BufferedImage squareCrop = buffered.getSubimage(x, y, size, size);
-            Image scaledImage = squareCrop.getScaledInstance(140, 140, Image.SCALE_SMOOTH);
-            ImageIcon scaledIcon = new ImageIcon(scaledImage);
-
-            photoLabel = new RoundedImageLabel(scaledIcon, 30);
-            photoLabel.setPreferredSize(new Dimension(140, 140));
-        } else {
-            photoLabel = new JLabel("No Image", SwingConstants.CENTER);
-            photoLabel.setPreferredSize(new Dimension(140, 140));
-        }
-
-        photoLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 10));
-
-        JPanel textPanel = new JPanel();
-        textPanel.setBorder(BorderFactory.createEmptyBorder(0, 15, 0, 0));
-        textPanel.setOpaque(false);
-        textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
-        textPanel.setAlignmentY(Component.CENTER_ALIGNMENT);
-
-        JLabel shadowLabel = new JLabel(dog.getDogName());
-        shadowLabel.setFont(new Font("Segoe UI", Font.BOLD, 34));
-        shadowLabel.setForeground(new Color(0, 0, 0, 25)); // soft shadow
-        shadowLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel nameLabel = new JLabel(dog.getDogName());
-        nameLabel.setFont(new Font("Segoe UI", Font.BOLD, 34));
-        nameLabel.setForeground(new Color(30, 30, 30));
-        nameLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JPanel nameWrapper = new JPanel(null);
-        nameWrapper.setOpaque(false);
-        nameWrapper.setPreferredSize(new Dimension(300, 45));
-
-        shadowLabel.setBounds(1, 1, 300, 45); // slight offset
-        nameLabel.setBounds(0, 0, 300, 45);
-
-        nameWrapper.add(shadowLabel);
-        nameWrapper.add(nameLabel);
-
-        JLabel infoLabel = new JLabel(dog.getBreed() + " • Age " + dog.getAge());
-        infoLabel.setFont(new Font("Segoe UI", Font.PLAIN, 20));
-        infoLabel.setForeground(new Color(85, 85, 85));
-        infoLabel.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
-        infoLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel statusTextLabel = new JLabel("Status: ");
-        statusTextLabel.setFont(new Font("Segoe UI", Font.BOLD, 17));
-        statusTextLabel.setForeground(new Color(35, 35, 35));
-        statusTextLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel statusValueLabel = new JLabel("Active");
-        statusValueLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        statusValueLabel.setForeground(new Color(36, 125, 78));
-        statusValueLabel.setBorder(BorderFactory.createEmptyBorder(1, 2, 2, 10));
-
-        StatusIndicator statusIndicator = new StatusIndicator();
-
-        JPanel statusPill = new RoundedPanel(14, new Color(240, 246, 242));
-        statusPill.setLayout(new FlowLayout(FlowLayout.CENTER, 4, 6));
-        statusPill.setPreferredSize(new Dimension(108, 32));
-        statusPill.add(statusIndicator);
-        statusPill.add(statusValueLabel);
-
-        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        statusRow.setOpaque(false);
-        statusRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        statusRow.add(statusTextLabel);
-        statusRow.add(Box.createHorizontalStrut(4));
-
-        JPanel pillWrapper = new JPanel(new BorderLayout());
-        pillWrapper.setOpaque(false);
-        pillWrapper.setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
-        pillWrapper.add(statusPill, BorderLayout.CENTER);
-
-        statusRow.add(pillWrapper);
-
-        textPanel.add(nameWrapper);
-        textPanel.add(Box.createVerticalStrut(4));
-        textPanel.add(infoLabel);
-        textPanel.add(Box.createVerticalStrut(8));
-        textPanel.add(statusRow);
-
-        JPanel photoWrapper = new JPanel(new BorderLayout());
-        photoWrapper.setOpaque(false);
-        photoWrapper.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 15));
-        photoWrapper.add(photoLabel, BorderLayout.NORTH);
-
-        headerPanel.add(photoWrapper, BorderLayout.WEST);
-
-        JPanel textWrapper = new JPanel(new BorderLayout());
-        textWrapper.setOpaque(false);
-        textWrapper.add(textPanel, BorderLayout.NORTH);
-
-        headerPanel.add(textWrapper, BorderLayout.CENTER);
+        headerPanel = PremiumDogHeaderPanel.buildPageRow(identityPanel, actionPanel);
     }
 
-    private String formatValue(String value) {
-        if (value == null || value.trim().isEmpty()) {
-            return "—";
+    private JLabel createInfoLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(Theme.FONT_UI_13);
+        label.setForeground(Theme.TEXT_DARK);
+        return label;
+    }
+
+    private void addInfoFieldIfPresent(JPanel panel, String label, String value) {
+        if (!hasDisplayValue(value)) {
+            return;
         }
-        return value;
+
+        JLabel infoLabel = createInfoLabel(label + ": " + value.trim());
+        infoLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.add(infoLabel);
+        panel.add(Box.createVerticalStrut(2));
+    }
+
+    private boolean hasDisplayValue(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
+    private JPanel buildDockDisciplineStatsPanel() {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setOpaque(false);
+
+        DockDivision division = dog.getCurrentNaddDivision();
+        if (division != null && division != DockDivision.UNSPECIFIED) {
+            JLabel divisionLabel = new JLabel("Current NADD Division: " + division.getDisplayName());
+            divisionLabel.setFont(Theme.FONT_UI_13);
+            divisionLabel.setForeground(Theme.TEXT_SUBTLE);
+            divisionLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+            divisionLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
+            panel.add(divisionLabel);
+        }
+
+        boolean hasDockRecords = false;
+        for (DockDiscipline discipline : DockDiscipline.selectableValues()) {
+            int count = DockStatsService.getRecordCount(dog, discipline);
+            if (count <= 0) {
+                continue;
+            }
+
+            hasDockRecords = true;
+            PerformanceRecord best = DockStatsService.getBestRecord(dog, discipline);
+            String pbText = best == null ? "--" : DockScoreFormatter.formatRecordScore(best);
+            JLabel row = new JLabel(discipline.getDisplayName() + ": PB " + pbText + "  •  " + count + " runs");
+            row.setFont(Theme.FONT_UI_13);
+            row.setForeground(Theme.TEXT_DARK);
+            row.setAlignmentX(Component.LEFT_ALIGNMENT);
+            row.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 0));
+            panel.add(row);
+        }
+
+        if (!hasDockRecords) {
+            JLabel empty = new JLabel(EmptyStateCopy.NO_GRAPH_DATA);
+            empty.setFont(Theme.FONT_UI_13);
+            empty.setForeground(Theme.TEXT_SUBTLE);
+            empty.setAlignmentX(Component.LEFT_ALIGNMENT);
+            panel.add(empty);
+        }
+
+        return panel;
     }
 
     private void openEditDogDialog() {

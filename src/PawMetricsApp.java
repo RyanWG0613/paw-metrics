@@ -15,11 +15,12 @@ public class PawMetricsApp {
 
         DataManager dataManager = new DataManager();
         ArrayList<Dog> dogs = dataManager.loadDogs();
+        syncNewAchievements(dataManager, dogs);
 
         if (dogs.isEmpty())
         {
             JFrame addDogFrame = new JFrame("Add Your First Dog");
-            addDogFrame.setSize(500, 400);
+            addDogFrame.setSize(550, 480);
             addDogFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             addDogFrame.setLocationRelativeTo(null);
 
@@ -31,6 +32,21 @@ public class PawMetricsApp {
         else
         {
             new PawMetricsFrame(dogs, dogs.get(0));
+        }
+    }
+
+    private static void syncNewAchievements(DataManager dataManager, ArrayList<Dog> dogs) {
+        AchievementEngine engine = new AchievementEngine();
+        boolean changed = false;
+
+        for (Dog dog : dogs) {
+            if (engine.syncMissingAchievements(dog)) {
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            dataManager.saveDogs(dogs);
         }
     }
 }

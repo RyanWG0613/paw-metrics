@@ -1,28 +1,36 @@
 /*
  * @author Ryan Gordon
  * @version 03/24/2026
- *   This class should:
- *      Represent one logged event or run
- *      Store the score, date, sport type, and notes
- *      Provide record details when displayed in history
+ *   Represents one earned achievement badge for a dog.
  * */
 
 import java.io.Serializable;
 
 public class Achievement implements Serializable {
 
-    // Fields
+    private static final long serialVersionUID = 8943547585487518990L;
+
+    private String achievementId;
     private String title;
     private String description;
     private String dateEarned;
     private SportType sportType;
 
-    // Custom Constructor
-    public Achievement(String title, String description, String dateEarned, SportType sportType) {
+    public Achievement(String achievementId, String title, String description, String dateEarned, SportType sportType) {
+        this.achievementId = achievementId;
         this.title = title;
         this.description = description;
         this.dateEarned = dateEarned;
         this.sportType = sportType;
+    }
+
+    /** Legacy constructor for older save files. */
+    public Achievement(String title, String description, String dateEarned, SportType sportType) {
+        this(null, title, description, dateEarned, sportType);
+    }
+
+    public String getAchievementId() {
+        return achievementId;
     }
 
     public String getTitle() {
@@ -41,8 +49,21 @@ public class Achievement implements Serializable {
         return sportType;
     }
 
+    public AchievementType getType() {
+        AchievementType type = AchievementType.fromId(achievementId);
+        if (type != null) {
+            return type;
+        }
+        for (AchievementType candidate : AchievementType.values()) {
+            if (candidate.getTitle().equals(title)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
     @Override
     public String toString() {
-        return title + " (" + sportType + ") - " + dateEarned;
+        return title + " - " + dateEarned;
     }
 }

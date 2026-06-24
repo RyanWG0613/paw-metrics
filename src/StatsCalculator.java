@@ -5,10 +5,16 @@
  *      Hold Total Records, Best Score (per sport), Most recent Record, and Average Score
  * */
 
+import java.util.List;
+
 public class StatsCalculator {
 
     public int getTotalRecords(Dog dog) {
         return dog.getListOfRecords().size();
+    }
+
+    public int getTotalRecords(List<PerformanceRecord> records) {
+        return records.size();
     }
 
     public double getBestScore(Dog dog, SportType sportType) {
@@ -68,5 +74,44 @@ public class StatsCalculator {
         }
 
         return bestRecord;
+    }
+
+    public PerformanceRecord getBestRecord(List<PerformanceRecord> records, SportType sportType) {
+        PerformanceRecord bestRecord = null;
+
+        for (PerformanceRecord record : records) {
+            if (record.getSportType() == sportType) {
+                if (bestRecord == null || isBetterScore(sportType, record, bestRecord)) {
+                    bestRecord = record;
+                }
+            }
+        }
+
+        return bestRecord;
+    }
+
+    public double getAverageScore(List<PerformanceRecord> records, SportType sportType) {
+        double total = 0;
+        int count = 0;
+
+        for (PerformanceRecord record : records) {
+            if (record.getSportType() == sportType) {
+                total += record.getScore();
+                count++;
+            }
+        }
+
+        if (count == 0) {
+            return 0;
+        }
+
+        return total / count;
+    }
+
+    private boolean isBetterScore(SportType sportType, PerformanceRecord candidate, PerformanceRecord currentBest) {
+        if (sportType.isHigherIsBetter()) {
+            return candidate.getScore() > currentBest.getScore();
+        }
+        return candidate.getScore() < currentBest.getScore();
     }
 }

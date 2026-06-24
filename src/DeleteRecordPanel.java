@@ -8,7 +8,6 @@
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.ArrayList;
 
 public class DeleteRecordPanel extends JPanel
 {
@@ -25,6 +24,7 @@ public class DeleteRecordPanel extends JPanel
 
         setLayout(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        setOpaque(false);
 
         buildPanel();
     }
@@ -32,20 +32,29 @@ public class DeleteRecordPanel extends JPanel
     private void buildPanel()
     {
         JLabel titleLabel = new JLabel("Delete Performance Record");
-        titleLabel.setFont(new Font("Arial", Font.BOLD, 20));
+        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        titleLabel.setForeground(new Color(34, 34, 34));
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(2, 2, 8, 0));
         add(titleLabel, BorderLayout.NORTH);
 
-        JPanel formPanel = new JPanel();
-        formPanel.setLayout(new GridLayout(1, 2, 10, 10));
+        JPanel formCard = new RoundedPanel(24, Color.WHITE);
+        formCard.setLayout(new BorderLayout());
+        formCard.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
+
+        JPanel formPanel = new JPanel(new GridLayout(1, 2, 10, 10));
+        formPanel.setOpaque(false);
 
         JLabel recordSelectorLabel = new JLabel("Select Record:");
+        recordSelectorLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        recordSelectorLabel.setForeground(new Color(68, 68, 68));
         recordSelectorComboBox = new JComboBox<>();
         refreshRecordSelector();
 
         formPanel.add(recordSelectorLabel);
         formPanel.add(recordSelectorComboBox);
 
-        add(formPanel, BorderLayout.CENTER);
+        formCard.add(formPanel, BorderLayout.CENTER);
+        add(formCard, BorderLayout.CENTER);
 
         deleteButton = new JButton("Delete Record");
         deleteButton.addActionListener(e -> deleteRecord());
@@ -53,7 +62,8 @@ public class DeleteRecordPanel extends JPanel
         JButton backButton = new JButton("Back");
         backButton.addActionListener(e -> parentFrame.returnToPreviousView());
 
-        JPanel buttonPanel = new JPanel();
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        buttonPanel.setOpaque(false);
         buttonPanel.add(backButton);
         buttonPanel.add(deleteButton);
 
@@ -72,14 +82,14 @@ public class DeleteRecordPanel extends JPanel
         }
 
         dog.getRecords().remove(selectedRecord);
-        if (dog.getListOfRecords().isEmpty()) {
-            dog.getListOfAchievements().clear();
-        }
+
+        new GoalCalculator().recalculateAll(dog);
+
+        AchievementEngine achievementEngine = new AchievementEngine();
+        achievementEngine.recalculateAchievements(dog);
 
         DataManager dataManager = new DataManager();
-        ArrayList<Dog> dogs = new ArrayList<>();
-        dogs.add(dog);
-        dataManager.saveDogs(dogs);
+        dataManager.saveDogs(parentFrame.getDogs());
 
         JOptionPane.showMessageDialog(this, "Record deleted successfully.");
 

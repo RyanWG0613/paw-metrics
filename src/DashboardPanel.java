@@ -12,368 +12,345 @@
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.image.BufferedImage;
-import java.io.File;
+import java.util.List;
 
 public class DashboardPanel extends JPanel {
-
-    private boolean DEBUG_SHOW_MEDALS = true;
 
     private JPanel headerPanel;
     private JPanel recordsPanel;
     private JPanel achievementsPanel;
 
     private Dog dog;
+    private PawMetricsFrame parentFrame;
 
-    public DashboardPanel(Dog dog) {
+    private Integer selectedSeasonYear = null;
+    private SportType selectedSportFilter = null;
+    private DockDiscipline selectedDockDisciplineFilter = DockDiscipline.DISTANCE;
+    private JPanel overviewStatsContent;
+    private PerformanceGraphPanel performanceGraphPanel;
+    private JComboBox<String> sportComboBox;
+    private JComboBox<String> disciplineComboBox;
+    private JComboBox<String> seasonComboBox;
+
+    public DashboardPanel(Dog dog, PawMetricsFrame parentFrame) {
         this.dog = dog;
+        this.parentFrame = parentFrame;
 
         setLayout(new BorderLayout());
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        setBackground(Color.LIGHT_GRAY);
+        setBorder(BorderFactory.createEmptyBorder(
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.top,
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.left,
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.bottom,
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.right
+        ));
+        setBackground(new Color(245, 247, 250));
 
         buildPanel();
     }
 
     private void buildHeaderPanel() {
-        headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setOpaque(false);
-        headerPanel.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
-
-        String photoPath = dog.getPhotoPath();
-        ImageIcon imageIcon = null;
-
-        if (photoPath != null && !photoPath.trim().isEmpty()) {
-            java.io.File photoFile = new java.io.File(photoPath);
-
-            if (photoFile.exists()) {
-                imageIcon = new ImageIcon(photoPath);
-            } else {
-                java.net.URL imageURL = getClass().getResource("/images/" + photoPath);
-                if (imageURL != null) {
-                    imageIcon = new ImageIcon(imageURL);
+        headerPanel = PremiumDogHeaderPanel.buildWithPhotoPicker(
+                dog,
+                this,
+                () -> {
+                    new DataManager().saveDogs(parentFrame.getDogs());
+                    parentFrame.refreshAfterRecordSaved();
+                },
+                () -> {
+                    new DataManager().saveDogs(parentFrame.getDogs());
+                    parentFrame.refreshAfterDogUpdated();
                 }
-            }
-        }
-
-        JLabel photoLabel;
-        if (imageIcon != null) {
-            Image originalImage = imageIcon.getImage();
-
-            BufferedImage buffered = new BufferedImage(
-                    originalImage.getWidth(null),
-                    originalImage.getHeight(null),
-                    BufferedImage.TYPE_INT_ARGB
-            );
-
-            Graphics2D g2 = buffered.createGraphics();
-            g2.drawImage(originalImage, 0, 0, null);
-            g2.dispose();
-
-            int size = Math.min(buffered.getWidth(), buffered.getHeight());
-            int x = (buffered.getWidth() - size) / 2;
-            int y = (buffered.getHeight() - size) / 2;
-
-            BufferedImage squareCrop = buffered.getSubimage(x, y, size, size);
-            Image scaledImage = squareCrop.getScaledInstance(140, 140, Image.SCALE_SMOOTH);
-            ImageIcon scaledIcon = new ImageIcon(scaledImage);
-
-            photoLabel = new RoundedImageLabel(scaledIcon, 30);
-            photoLabel.setPreferredSize(new Dimension(140, 140));
-        } else {
-            photoLabel = new JLabel("No Image", SwingConstants.CENTER);
-            photoLabel.setPreferredSize(new Dimension(140, 140));
-        }
-
-        photoLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 10));
-
-        JPanel textPanel = new JPanel();
-        textPanel.setBorder(BorderFactory.createEmptyBorder(0, 15, 0, 0));
-        textPanel.setOpaque(false);
-        textPanel.setLayout(new BoxLayout(textPanel, BoxLayout.Y_AXIS));
-        textPanel.setAlignmentY(Component.CENTER_ALIGNMENT);
-
-        JLabel shadowLabel = new JLabel(dog.getDogName());
-        shadowLabel.setFont(new Font("Segoe UI", Font.BOLD, 34));
-        shadowLabel.setForeground(new Color(0, 0, 0, 25)); // soft shadow
-        shadowLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel nameLabel = new JLabel(dog.getDogName());
-        nameLabel.setFont(new Font("Segoe UI", Font.BOLD, 34));
-        nameLabel.setForeground(new Color(30, 30, 30));
-        nameLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JPanel nameWrapper = new JPanel(null);
-        nameWrapper.setOpaque(false);
-        nameWrapper.setPreferredSize(new Dimension(300, 45));
-
-        shadowLabel.setBounds(1, 1, 300, 45); // slight offset
-        nameLabel.setBounds(0, 0, 300, 45);
-
-        nameWrapper.add(shadowLabel);
-        nameWrapper.add(nameLabel);
-
-        JLabel infoLabel = new JLabel(dog.getBreed() + " • Age " + dog.getAge());
-        infoLabel.setFont(new Font("Segoe UI", Font.PLAIN, 20));
-        infoLabel.setForeground(new Color(85, 85, 85));
-        infoLabel.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
-        infoLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel statusTextLabel = new JLabel("Status: ");
-        statusTextLabel.setFont(new Font("Segoe UI", Font.BOLD, 17));
-        statusTextLabel.setForeground(new Color(35, 35, 35));
-        statusTextLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel statusValueLabel = new JLabel("Active");
-        statusValueLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        statusValueLabel.setForeground(new Color(36, 125, 78));
-        statusValueLabel.setBorder(BorderFactory.createEmptyBorder(1, 2, 2, 10));
-
-        StatusIndicator statusIndicator = new StatusIndicator();
-
-        JPanel statusPill = new RoundedPanel(14, new Color(240, 246, 242));
-        statusPill.setLayout(new FlowLayout(FlowLayout.CENTER, 4, 6));
-        statusPill.setPreferredSize(new Dimension(108, 32));
-        statusPill.add(statusIndicator);
-        statusPill.add(statusValueLabel);
-
-        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        statusRow.setOpaque(false);
-        statusRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        statusRow.add(statusTextLabel);
-        statusRow.add(Box.createHorizontalStrut(4));
-
-        JPanel pillWrapper = new JPanel(new BorderLayout());
-        pillWrapper.setOpaque(false);
-        pillWrapper.setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
-        pillWrapper.add(statusPill, BorderLayout.CENTER);
-
-        statusRow.add(pillWrapper);
-
-        textPanel.add(nameWrapper);
-        textPanel.add(Box.createVerticalStrut(4));
-        textPanel.add(infoLabel);
-        textPanel.add(Box.createVerticalStrut(8));
-        textPanel.add(statusRow);
-
-        JPanel photoWrapper = new JPanel(new BorderLayout());
-        photoWrapper.setOpaque(false);
-        photoWrapper.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 15));
-        photoWrapper.add(photoLabel, BorderLayout.NORTH);
-
-        headerPanel.add(photoWrapper, BorderLayout.WEST);
-
-        JPanel textWrapper = new JPanel(new BorderLayout());
-        textWrapper.setOpaque(false);
-        textWrapper.add(textPanel, BorderLayout.NORTH);
-
-        headerPanel.add(textWrapper, BorderLayout.CENTER);
+        );
     }
 
     private void buildMainContent() {
-        recordsPanel = new JPanel(new BorderLayout(20, 10));
+        recordsPanel = new JPanel(new BorderLayout(0, 16));
         recordsPanel.setOpaque(false);
 
-        JPanel upperRowPanel = new JPanel(new BorderLayout(20, 0));
-        upperRowPanel.setOpaque(false);
+        overviewStatsContent = new JPanel(new BorderLayout());
+        overviewStatsContent.setOpaque(false);
 
-        JPanel lowerRowPanel = new JPanel(new BorderLayout(20, 0));
-        lowerRowPanel.setOpaque(false);
-
-        JPanel leftPanel = new JPanel(new BorderLayout(0, 20));
-        leftPanel.setOpaque(false);
-
-        JPanel rightPanel = new JPanel();
-        rightPanel.setOpaque(false);
-        rightPanel.setLayout(new BoxLayout(rightPanel, BoxLayout.Y_AXIS));
-
-        JPanel overviewPanel = createSectionPanel("Overview");
         JPanel awardsPanel = createSectionPanel("Awards & Titles");
+        Container awardsCenter = (Container) awardsPanel.getComponent(1);
+        awardsCenter.removeAll();
+        awardsCenter.setLayout(new BorderLayout());
+        awardsCenter.add(new FavoriteAchievementsPanel(dog, parentFrame), BorderLayout.CENTER);
+        awardsPanel.setPreferredSize(new Dimension(270, 310));
+        awardsPanel.setMinimumSize(new Dimension(240, 280));
 
-        JPanel overviewContent = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 12));
-        overviewContent.setOpaque(false);
+        buildHeaderPanel();
 
-        StatsCalculator statsCalculator = new StatsCalculator();
+        JPanel identityColumn = new JPanel(new BorderLayout(0, 8));
+        identityColumn.setOpaque(false);
+        identityColumn.setPreferredSize(new Dimension(440, 10));
+        identityColumn.add(headerPanel, BorderLayout.NORTH);
+        identityColumn.add(new AtAGlancePanel(dog), BorderLayout.CENTER);
 
-        PerformanceRecord bestDock = statsCalculator.getBestRecord(dog, SportType.DOCK_DIVING);
-        String bestDockText = bestDock == null ? "--" : String.valueOf(bestDock.getScore());
+        JPanel overviewWrapper = new JPanel(new BorderLayout());
+        overviewWrapper.setOpaque(false);
+        overviewWrapper.setBorder(BorderFactory.createEmptyBorder(4, 4, 14, 8));
+        overviewWrapper.add(overviewStatsContent, BorderLayout.NORTH);
 
-        double avg = statsCalculator.getAverageScore(dog, SportType.DOCK_DIVING);
-        String avgText = avg == 0 ? "--" : String.format("%.2f", avg);
+        JPanel topRowPanel = new JPanel(new BorderLayout(18, 0));
+        topRowPanel.setOpaque(false);
+        topRowPanel.add(identityColumn, BorderLayout.WEST);
+        topRowPanel.add(overviewWrapper, BorderLayout.CENTER);
+        topRowPanel.add(awardsPanel, BorderLayout.EAST);
 
-        overviewContent.add(createStatCard(bestDockText, "PERSONAL<br>BEST", new Color(232, 245, 232), new Color(60, 160, 60)));
-        overviewContent.add(createStatCard(String.valueOf(statsCalculator.getTotalRecords(dog)), "TOTAL<br>RECORDS", new Color(232, 240, 252), new Color(50, 120, 210)));
-        overviewContent.add(createStatCard(String.valueOf(dog.getAchievementCount()), "TITLES<br>EARNED", new Color(255, 248, 220), new Color(220, 170, 30)));
-        overviewContent.add(createStatCard(avgText, "AVERAGE<br>SCORE", new Color(245, 240, 250), new Color(150, 100, 200)));
+        JPanel currentSeasonPanel = createSectionPanel("Current Season (" + CurrentSeasonService.currentYear() + ")");
+        Container seasonCenter = (Container) currentSeasonPanel.getComponent(1);
+        seasonCenter.removeAll();
+        seasonCenter.setLayout(new BorderLayout());
+        seasonCenter.add(new CurrentSeasonPanel(dog), BorderLayout.CENTER);
+        currentSeasonPanel.setPreferredSize(new Dimension(10, 132));
+        currentSeasonPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 140));
 
-        overviewPanel.add(overviewContent, BorderLayout.CENTER);
-        overviewPanel.setPreferredSize(new Dimension(700, 250));
+        JPanel graphPanel = createSectionPanel("Performance Over Time");
 
-        JPanel awardsContent = new JPanel();
-        awardsContent.setOpaque(false);
-        awardsContent.setLayout(new BoxLayout(awardsContent, BoxLayout.Y_AXIS));
+        // Build graph area: a small sport filter + the reusable graph renderer
+        JPanel graphCenter = (JPanel) graphPanel.getComponent(1);
+        graphCenter.removeAll();
+        graphCenter.setLayout(new BorderLayout(6, 4));
+        graphCenter.setOpaque(false);
 
-        JSeparator topLine = new JSeparator();
-        topLine.setForeground(new Color(225, 225, 225));
-        topLine.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
-        topLine.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel graphToolbar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        graphToolbar.setOpaque(false);
 
-        JLabel emptyLabel = new JLabel("Achievements coming soon");
-        emptyLabel.setFont(new Font("Arial", Font.PLAIN, 14));
-        emptyLabel.setForeground(new Color(90, 90, 90));
-        emptyLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        emptyLabel.setBorder(BorderFactory.createEmptyBorder(14, 0, 14, 0));
+        JLabel sportLabel = new JLabel("Sport:");
+        sportLabel.setFont(Theme.FONT_UI_13_BOLD);
+        sportLabel.setForeground(new Color(70, 78, 95));
 
-        JSeparator middleLine = new JSeparator();
-        middleLine.setForeground(new Color(225, 225, 225));
-        middleLine.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
-        middleLine.setAlignmentX(Component.LEFT_ALIGNMENT);
+        if (selectedSportFilter == null) {
+            selectedSportFilter = RecordFilterUtil.getSportWithMostRecords(dog);
+        }
 
-        JPanel medalRow = new JPanel(new GridLayout(1, 2));
-        medalRow.setOpaque(false);
-        medalRow.setPreferredSize(new Dimension(0, 105));
-        medalRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 105));
-        medalRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sportComboBox = new JComboBox<>();
+        for (SportType s : SportType.values()) {
+            sportComboBox.addItem(s.getDisplayName());
+        }
+        sportComboBox.setSelectedItem(selectedSportFilter.getDisplayName());
 
-        JPanel leftSlot = new JPanel(new GridBagLayout());
-        leftSlot.setOpaque(false);
+        sportComboBox.setFont(Theme.FONT_UI_13);
+        sportComboBox.setPreferredSize(new Dimension(140, 30));
 
-        JPanel rightSlot = new JPanel(new GridBagLayout());
-        rightSlot.setOpaque(false);
-        rightSlot.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, new Color(225, 225, 225)));
+        JLabel seasonLabel = new JLabel("Season:");
+        seasonLabel.setFont(Theme.FONT_UI_13_BOLD);
+        seasonLabel.setForeground(new Color(70, 78, 95));
 
-        JLabel leftImageLabel = new JLabel();
-        leftImageLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        seasonComboBox = new JComboBox<>();
+        seasonComboBox.addItem(RecordFilterUtil.ALL_SEASONS_LABEL);
+        for (Integer year : RecordFilterUtil.getAvailableYears(dog)) {
+            seasonComboBox.addItem(String.valueOf(year));
+        }
+        if (selectedSeasonYear != null) {
+            seasonComboBox.setSelectedItem(String.valueOf(selectedSeasonYear));
+        }
+        seasonComboBox.setFont(Theme.FONT_UI_13);
+        seasonComboBox.setPreferredSize(new Dimension(100, 30));
 
-        JLabel rightImageLabel = new JLabel();
-        rightImageLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        JLabel disciplineLabel = new JLabel("Discipline:");
+        disciplineLabel.setFont(Theme.FONT_UI_13_BOLD);
+        disciplineLabel.setForeground(new Color(70, 78, 95));
 
-        if (DEBUG_SHOW_MEDALS) {
+        disciplineComboBox = new JComboBox<>();
+        for (DockDiscipline discipline : DockDiscipline.selectableValues()) {
+            disciplineComboBox.addItem(discipline.getDisplayName());
+        }
+        if (selectedDockDisciplineFilter == null) {
+            selectedDockDisciplineFilter = DockDiscipline.DISTANCE;
+        }
+        disciplineComboBox.setSelectedItem(selectedDockDisciplineFilter.getDisplayName());
+        disciplineComboBox.setFont(Theme.FONT_UI_13);
+        disciplineComboBox.setPreferredSize(new Dimension(140, 30));
 
-            // 🔥 TEST MODE — always show medals
-            ImageIcon icon1 = new ImageIcon("src/images/medal1.PNG");
-            Image scaled1 = icon1.getImage().getScaledInstance(100, 100, Image.SCALE_SMOOTH);
-            leftImageLabel.setIcon(new ImageIcon(scaled1));
+        performanceGraphPanel = new PerformanceGraphPanel(dog);
+        performanceGraphPanel.setMinimumSize(new Dimension(360, 280));
+        performanceGraphPanel.setPreferredSize(new Dimension(640, 360));
+        performanceGraphPanel.setSeasonFilter(selectedSeasonYear);
 
-            ImageIcon icon2 = new ImageIcon("src/images/medal2.PNG");
-            Image scaled2 = icon2.getImage().getScaledInstance(100, 100, Image.SCALE_SMOOTH);
-            rightImageLabel.setIcon(new ImageIcon(scaled2));
+        sportComboBox.addActionListener(e -> updateDashboardFilters());
+        seasonComboBox.addActionListener(e -> updateDashboardFilters());
+        disciplineComboBox.addActionListener(e -> updateDashboardFilters());
 
-        } else {
+        graphToolbar.add(sportLabel);
+        graphToolbar.add(sportComboBox);
+        graphToolbar.add(disciplineLabel);
+        graphToolbar.add(disciplineComboBox);
+        graphToolbar.add(seasonLabel);
+        graphToolbar.add(seasonComboBox);
 
-            // ✅ REAL LOGIC — only show if achievements exist
-            if (dog.getListOfAchievements().size() >= 1) {
-                ImageIcon icon1 = new ImageIcon("src/images/medal1.PNG");
-                Image scaled1 = icon1.getImage().getScaledInstance(70, 70, Image.SCALE_SMOOTH);
-                leftImageLabel.setIcon(new ImageIcon(scaled1));
-            }
+        updateDisciplineFilterVisibility();
 
-            if (dog.getListOfAchievements().size() >= 2) {
-                ImageIcon icon2 = new ImageIcon("src/images/medal2.PNG");
-                Image scaled2 = icon2.getImage().getScaledInstance(70, 70, Image.SCALE_SMOOTH);
-                rightImageLabel.setIcon(new ImageIcon(scaled2));
+        graphCenter.add(graphToolbar, BorderLayout.NORTH);
+        graphCenter.add(performanceGraphPanel, BorderLayout.CENTER);
+
+        updateDashboardFilters();
+
+        JPanel goalsPanel = createSectionPanel("Goals");
+
+        Container goalsCenter = (Container) goalsPanel.getComponent(1);
+        goalsCenter.removeAll();
+        goalsCenter.setLayout(new BorderLayout());
+        GoalsPanel goalsContent = new GoalsPanel(dog, parentFrame);
+        goalsCenter.add(goalsContent, BorderLayout.CENTER);
+        goalsPanel.setPreferredSize(new Dimension(260, 430));
+
+        graphPanel.setMinimumSize(new Dimension(420, 320));
+
+        JPanel leftMainPanel = new JPanel(new BorderLayout(0, 14));
+        leftMainPanel.setOpaque(false);
+        leftMainPanel.add(currentSeasonPanel, BorderLayout.NORTH);
+        leftMainPanel.add(graphPanel, BorderLayout.CENTER);
+
+        JPanel rightPanel = new JPanel(new BorderLayout());
+        rightPanel.setOpaque(false);
+        rightPanel.setPreferredSize(new Dimension(270, 10));
+        goalsPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        rightPanel.add(goalsPanel, BorderLayout.CENTER);
+
+        JPanel mainRowPanel = new JPanel(new BorderLayout(20, 0));
+        mainRowPanel.setOpaque(false);
+        mainRowPanel.add(leftMainPanel, BorderLayout.CENTER);
+        mainRowPanel.add(rightPanel, BorderLayout.EAST);
+
+        recordsPanel.add(topRowPanel, BorderLayout.NORTH);
+        recordsPanel.add(mainRowPanel, BorderLayout.CENTER);
+    }
+
+    private void updateDashboardFilters() {
+        selectedSportFilter = RecordFilterUtil.parseSportFilter((String) sportComboBox.getSelectedItem());
+        selectedSeasonYear = parseSeasonSelection((String) seasonComboBox.getSelectedItem());
+
+        updateDisciplineFilterVisibility();
+
+        if (selectedSportFilter == SportType.DOCK_DIVING) {
+            selectedDockDisciplineFilter = RecordFilterUtil.parseDockDisciplineFilter((String) disciplineComboBox.getSelectedItem());
+            if (selectedDockDisciplineFilter == null) {
+                selectedDockDisciplineFilter = DockDiscipline.DISTANCE;
+                disciplineComboBox.setSelectedItem(DockDiscipline.DISTANCE.getDisplayName());
             }
         }
 
-        leftSlot.add(leftImageLabel);
-        rightSlot.add(rightImageLabel);
+        performanceGraphPanel.setSportFilter(selectedSportFilter);
+        performanceGraphPanel.setSeasonFilter(selectedSeasonYear);
+        performanceGraphPanel.setDockDisciplineFilter(
+                selectedSportFilter == SportType.DOCK_DIVING ? selectedDockDisciplineFilter : null
+        );
+        populateOverviewStats(overviewStatsContent, selectedSeasonYear, selectedSportFilter, selectedDockDisciplineFilter);
+    }
 
-        medalRow.add(leftSlot);
-        medalRow.add(rightSlot);
+    private void updateDisciplineFilterVisibility() {
+        if (disciplineComboBox == null || sportComboBox == null) {
+            return;
+        }
 
-        JSeparator bottomLine = new JSeparator();
-        bottomLine.setForeground(new Color(225, 225, 225));
-        bottomLine.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
-        bottomLine.setAlignmentX(Component.LEFT_ALIGNMENT);
+        boolean dockSelected = SportType.DOCK_DIVING.getDisplayName().equals(sportComboBox.getSelectedItem());
+        disciplineComboBox.setEnabled(dockSelected);
+    }
 
-        awardsContent.add(topLine);
-        awardsContent.add(emptyLabel);
-        awardsContent.add(middleLine);
-        awardsContent.add(medalRow);
-        awardsContent.add(bottomLine);
+    private void populateOverviewStats(
+            JPanel container,
+            Integer seasonYear,
+            SportType sportFilter,
+            DockDiscipline dockDisciplineFilter
+    ) {
+        container.removeAll();
 
-        Container awardsCenter = (Container) awardsPanel.getComponent(1);
-        awardsCenter.add(awardsContent, BorderLayout.CENTER);
-        awardsPanel.setPreferredSize(new Dimension(270, 250));
+        List<PerformanceRecord> records = RecordFilterUtil.filterDogRecords(dog, null, seasonYear, null);
+        StatsCalculator statsCalculator = new StatsCalculator();
 
-        JPanel graphPanel = createSectionPanel("Performance Over Time");
-        JPanel graphPlaceholder = new JPanel();
-        graphPlaceholder.setOpaque(false);
-        graphPlaceholder.setPreferredSize(new Dimension(600, 160));
+        SportType statsSport = sportFilter != null ? sportFilter : RecordFilterUtil.getSportWithMostRecords(dog);
+        PerformanceRecord bestRecord;
+        double avg;
+        String avgUnit;
+        if (statsSport == SportType.DOCK_DIVING) {
+            DockDiscipline discipline = dockDisciplineFilter != null ? dockDisciplineFilter : DockDiscipline.DISTANCE;
+            List<PerformanceRecord> dockRecords = DockStatsService.getRecords(dog, discipline).stream()
+                    .filter(record -> seasonYear == null || RecordFilterUtil.extractYear(record.getDate()) == seasonYear)
+                    .toList();
+            bestRecord = statsCalculator.getBestRecord(dockRecords, statsSport);
+            avg = statsCalculator.getAverageScore(dockRecords, statsSport);
+            avgUnit = discipline.getUnit();
+        } else {
+            bestRecord = statsCalculator.getBestRecord(records, statsSport);
+            avg = statsCalculator.getAverageScore(records, statsSport);
+            avgUnit = statsSport.getUnit();
+        }
 
-        JLabel graphText = new JLabel("Graph coming soon");
-        graphText.setBorder(BorderFactory.createEmptyBorder(40, 0, 0, 0));
-        graphText.setFont(new Font("Arial", Font.ITALIC, 16));
-        graphText.setForeground(new Color(120, 120, 120));
-        graphPlaceholder.add(graphText);
+        String bestText = bestRecord == null ? "--" : formatOverviewScore(bestRecord);
+        String avgText = avg == 0 ? "--" : formatOverviewAverage(avg, avgUnit, statsSport, dockDisciplineFilter);
 
-        graphPanel.add(graphPlaceholder, BorderLayout.CENTER);
-        graphPanel.setPreferredSize(new Dimension(700, 200));
+        int totalRecords = statsCalculator.getTotalRecords(records);
+        String bestLabel = statsSport.getDisplayName().toUpperCase() + "<br>BEST";
+        String avgLabel = statsSport.getDisplayName().toUpperCase() + "<br>AVG";
 
-        leftPanel.add(graphPanel, BorderLayout.CENTER);
+        JPanel overviewColumn = new JPanel();
+        overviewColumn.setOpaque(false);
+        overviewColumn.setLayout(new BoxLayout(overviewColumn, BoxLayout.Y_AXIS));
 
-        awardsPanel.add(awardsContent, BorderLayout.CENTER);
+        String featuredSubtitle = statsSport.getDisplayName() + " Best";
+        if (statsSport == SportType.DOCK_DIVING && dockDisciplineFilter != null) {
+            featuredSubtitle = dockDisciplineFilter.getDisplayName() + "  \u2022  " + statsSport.getDisplayName();
+        }
+        overviewColumn.add(FeaturedAccomplishmentCard.build("Personal Best", bestText, featuredSubtitle));
+        overviewColumn.add(Box.createVerticalStrut(10));
 
-        JPanel goalsPanel = createSectionPanel("Goals");
-        goalsPanel.setPreferredSize(new Dimension(260, 230));
+        JPanel statsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        statsRow.setOpaque(false);
+        statsRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        statsRow.add(createStatCard(String.valueOf(totalRecords), seasonYear == null ? "TOTAL<br>RECORDS" : "SEASON<br>RECORDS", new Color(232, 240, 252), new Color(50, 120, 210)));
+        statsRow.add(createStatCard(String.valueOf(dog.getAchievementCount()), "TITLES<br>EARNED", new Color(255, 248, 220), new Color(220, 170, 30)));
+        statsRow.add(createStatCard(avgText, avgLabel, new Color(245, 240, 250), new Color(150, 100, 200)));
+        overviewColumn.add(statsRow);
 
-        JPanel goalsContent = new JPanel();
-        goalsContent.setOpaque(false);
-        goalsContent.setLayout(new BoxLayout(goalsContent, BoxLayout.Y_AXIS));
+        container.setLayout(new BorderLayout());
+        container.add(overviewColumn, BorderLayout.CENTER);
 
-        JLabel goal1 = new JLabel("• Train more frequently");
-        goal1.setBorder(BorderFactory.createEmptyBorder(20, 0, 0, 0)); // spacing
-        JLabel goal2 = new JLabel("• Beat your personal best");
-        JLabel goal3 = new JLabel("• Earn a new title");
+        if (totalRecords == 0) {
+            JLabel emptyState = new JLabel(EmptyStateCopy.NO_RECORDS_YET);
+            emptyState.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+            emptyState.setForeground(new Color(110, 110, 110));
+            emptyState.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+            container.add(emptyState, BorderLayout.SOUTH);
+        }
 
-        goal1.setFont(new Font("Arial", Font.PLAIN, 14));
-        goal2.setFont(new Font("Arial", Font.PLAIN, 14));
-        goal3.setFont(new Font("Arial", Font.PLAIN, 14));
-        goal1.setForeground(new Color(90, 90, 90));
-        goal2.setForeground(new Color(90, 90, 90));
-        goal3.setForeground(new Color(90, 90, 90));
+        container.revalidate();
+        container.repaint();
+    }
 
-        goal1.setAlignmentX(Component.LEFT_ALIGNMENT);
-        goal2.setAlignmentX(Component.LEFT_ALIGNMENT);
-        goal3.setAlignmentX(Component.LEFT_ALIGNMENT);
+    private String formatOverviewScore(PerformanceRecord record) {
+        if (record.getSportType() == SportType.DOCK_DIVING) {
+            return DockScoreFormatter.formatRecordScore(record);
+        }
+        return DockScoreFormatter.formatPlainScore(record.getScore(), record.getUnit());
+    }
 
-        goalsContent.add(goal1);
-        goalsContent.add(Box.createVerticalStrut(16));
-        goalsContent.add(goal2);
-        goalsContent.add(Box.createVerticalStrut(16));
-        goalsContent.add(goal3);
+    private String formatOverviewAverage(
+            double avg,
+            String unit,
+            SportType sport,
+            DockDiscipline dockDisciplineFilter
+    ) {
+        if (sport == SportType.DOCK_DIVING) {
+            DockDiscipline discipline = dockDisciplineFilter != null ? dockDisciplineFilter : DockDiscipline.DISTANCE;
+            if (discipline == DockDiscipline.HYDRO_DASH) {
+                return DockScoreFormatter.formatPlainScore(avg, unit);
+            }
+            return DockScoreFormatter.formatFeetInches(avg);
+        }
+        return DockScoreFormatter.formatPlainScore(avg, unit);
+    }
 
-        goalsPanel.add(goalsContent, BorderLayout.CENTER);
+    private Integer parseSeasonSelection(String selected) {
+        if (selected == null || selected.equals(RecordFilterUtil.ALL_SEASONS_LABEL)) {
+            return null;
+        }
 
-        awardsPanel.setPreferredSize(new Dimension(260, 170));
-
-        rightPanel.add(awardsPanel);
-        rightPanel.add(Box.createVerticalStrut(20));
-        rightPanel.add(goalsPanel);
-
-        overviewPanel.add(overviewContent, BorderLayout.CENTER);
-
-        graphPanel.add(graphPlaceholder, BorderLayout.CENTER);
-        graphPanel.setPreferredSize(new Dimension(700, 230));
-
-        awardsPanel.setPreferredSize(new Dimension(260, 200));
-        goalsPanel.setPreferredSize(new Dimension(260, 260));
-        overviewPanel.setPreferredSize(new Dimension(700, 220));
-        graphPanel.setPreferredSize(new Dimension(700, 230));
-
-        upperRowPanel.add(headerPanel, BorderLayout.CENTER);
-        upperRowPanel.add(awardsPanel, BorderLayout.EAST);
-
-        rightPanel.add(goalsPanel);
-
-        leftPanel.add(overviewPanel, BorderLayout.NORTH);
-        leftPanel.add(graphPanel, BorderLayout.CENTER);
-
-        lowerRowPanel.add(leftPanel, BorderLayout.CENTER);
-        lowerRowPanel.add(rightPanel, BorderLayout.EAST);
-
-        recordsPanel.add(upperRowPanel, BorderLayout.NORTH);
-        recordsPanel.add(lowerRowPanel, BorderLayout.CENTER);
+        try {
+            return Integer.parseInt(selected);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private JPanel createSectionPanel(String title) {
@@ -384,25 +361,27 @@ public class DashboardPanel extends JPanel {
         JLabel titleLabel = new JLabel(title);
         titleLabel.setFont(new Font("Segoe UI", Font.PLAIN, 18));
         titleLabel.setForeground(new Color(40, 40, 40));
-        // titleLabel.setForeground(new Color(45, 85, 145));
 
         panel.add(titleLabel, BorderLayout.NORTH);
         JPanel contentWrapper = new JPanel(new BorderLayout());
         contentWrapper.setOpaque(false);
-        contentWrapper.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0)); // spacing
+        contentWrapper.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
 
         panel.add(contentWrapper, BorderLayout.CENTER);
-
 
         return panel;
     }
 
     private void buildPanel() {
         setBackground(new Color(245, 247, 250));
-        setLayout(new BorderLayout(20, 8));
-        setBorder(BorderFactory.createEmptyBorder(12, 20, 20, 20));
+        setLayout(new BorderLayout());
+        setBorder(BorderFactory.createEmptyBorder(
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.top,
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.left,
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.bottom,
+                PremiumDogHeaderPanel.PAGE_CONTENT_INSETS.right
+        ));
 
-        buildHeaderPanel();
         buildMainContent();
 
         add(recordsPanel, BorderLayout.CENTER);
@@ -415,12 +394,12 @@ public class DashboardPanel extends JPanel {
         repaint();
     }
 
-    private JPanel createStatCard(String value, String label, Color bgColor, Color accentColor) {
-        JPanel card = new StatCardPanel(24, Color.WHITE, accentColor);
+    private JPanel createHeroStatCard(String value, String label, Color bgColor, Color accentColor) {
+        StatCardPanel card = new StatCardPanel(bgColor, accentColor, true);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setOpaque(false);
-        card.setPreferredSize(new Dimension(135, 155));
-        card.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
+        card.setPreferredSize(new Dimension(148, 196));
+        card.setMinimumSize(new Dimension(132, 184));
+        card.setBorder(BorderFactory.createEmptyBorder(18, 14, 30, 14));
 
         JLabel valueLabel = new JLabel(value);
         valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 26));
@@ -429,25 +408,43 @@ public class DashboardPanel extends JPanel {
         valueLabel.setHorizontalAlignment(SwingConstants.CENTER);
 
         JLabel textLabel = new JLabel("<html><div style='text-align:center;'>" + label + "</div></html>");
-        textLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        textLabel.setFont(new Font("Segoe UI", Font.BOLD, 11));
         textLabel.setForeground(new Color(55, 55, 55));
         textLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
         textLabel.setHorizontalAlignment(SwingConstants.CENTER);
 
-        JLabel bottomValueLabel = new JLabel(value);
-        bottomValueLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
-        bottomValueLabel.setForeground(accentColor);
-        bottomValueLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        bottomValueLabel.setHorizontalAlignment(SwingConstants.CENTER);
-
-        card.add(Box.createVerticalStrut(8));
+        card.add(Box.createVerticalGlue());
         card.add(valueLabel);
-        card.add(Box.createVerticalStrut(22));
-        card.add(textLabel);
-        // card.add(Box.createVerticalGlue());
-        // card.add(Box.createVerticalStrut(6));
-        // card.add(bottomValueLabel);
         card.add(Box.createVerticalStrut(8));
+        card.add(textLabel);
+        card.add(Box.createVerticalGlue());
+        return card;
+    }
+
+    private JPanel createStatCard(String value, String label, Color bgColor, Color accentColor) {
+        StatCardPanel card = new StatCardPanel(bgColor, accentColor);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setPreferredSize(new Dimension(108, 188));
+        card.setMinimumSize(new Dimension(96, 176));
+        card.setBorder(BorderFactory.createEmptyBorder(16, 12, 28, 12));
+
+        JLabel valueLabel = new JLabel(value);
+        valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 19));
+        valueLabel.setForeground(accentColor);
+        valueLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        valueLabel.setHorizontalAlignment(SwingConstants.CENTER);
+
+        JLabel textLabel = new JLabel("<html><div style='text-align:center;'>" + label + "</div></html>");
+        textLabel.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+        textLabel.setForeground(new Color(55, 55, 55));
+        textLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        textLabel.setHorizontalAlignment(SwingConstants.CENTER);
+
+        card.add(Box.createVerticalGlue());
+        card.add(valueLabel);
+        card.add(Box.createVerticalStrut(8));
+        card.add(textLabel);
+        card.add(Box.createVerticalGlue());
 
         return card;
     }
